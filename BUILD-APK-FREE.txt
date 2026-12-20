@@ -1,0 +1,13 @@
+DAYNOTE DAILY — FREE CLOUD APK BUILD
+
+1. On your phone, open https://github.com and sign in / create a free account.
+2. Create a NEW PUBLIC repository named DayNoteDaily (public repositories allow free GitHub Actions usage).
+3. Upload the CONTENTS of this ZIP into the repository (not the ZIP file itself). Keep the .github/workflows/build-apk.yml file and folder structure.
+4. Open the repository's Actions tab. Select "Build DayNote Daily APK" and tap "Run workflow" if it has not started automatically.
+5. Wait for the workflow to finish. Open the successful run and find Artifacts at the bottom.
+6. Download "DayNoteDaily-debug-apk.zip", extract it, then install app-debug.apk on your Android phone. If Android asks, allow installing apps from that browser/file manager.
+
+IMPORTANT:
+- This creates a DEBUG APK for personal testing, not a Play Store release-signed APK.
+- GitHub free usage limits and policies apply. Public repository is the simplest free route; do not upload passwords, API keys, or private data.
+- The source is an MVP starter, not a fully finished/production-tested app. It currently has the limitations listed in README.md (including one-time rather than recurring reminder).
