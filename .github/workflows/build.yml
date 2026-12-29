@@ -2,41 +2,16 @@ name: DayNote Daily - test and build APK
 on:
   workflow_dispatch:
   push:
-    branches: [feature/monthly-report]
+    branches: [main, feature/monthly-report]
 permissions:
   contents: read
 jobs:
-  import-source:
-    if: github.ref == 'refs/heads/feature/monthly-report'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    outputs:
-      source_sha: ${{ steps.import.outputs.sha }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Materialize reviewed source on feature branch
-        id: import
-        run: |
-          set -euo pipefail
-          if [ -f WeeklyUpgrade01-source.zip ]; then
-            echo '6592cc895972a050864f35bf494ecb5199b43793d7863b172f0cbb8b795eae04  WeeklyUpgrade01-source.zip' | sha256sum -c -
-            unzip -oq WeeklyUpgrade01-source.zip
-            git rm WeeklyUpgrade01-source.zip
-            git add .gitignore README.md BUILD-APK-FREE.txt app gradle gradlew gradlew.bat build.gradle.kts settings.gradle.kts gradle.properties
-            git update-index --chmod=+x gradlew
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Implement Smart Monthly Life Report and restore Pro source'
-            git push origin HEAD:refs/heads/feature/monthly-report
-          fi
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   build:
-    needs: import-source
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.import-source.outputs.source_sha }}
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
