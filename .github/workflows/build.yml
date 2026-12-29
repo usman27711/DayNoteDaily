@@ -1,33 +1,69 @@
-name: Build DayNote Daily APK
-
+name: DayNote Daily - test and build APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-
+    branches: [feature/monthly-report]
+permissions:
+  contents: read
 jobs:
-  build:
+  import-source:
+    if: github.ref == 'refs/heads/feature/monthly-report'
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: write
+    outputs:
+      source_sha: ${{ steps.import.outputs.sha }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup JDK
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - name: Materialize reviewed source on feature branch
+        id: import
+        run: |
+          set -euo pipefail
+          if [ -f WeeklyUpgrade01-source.zip ]; then
+            echo '6592cc895972a050864f35bf494ecb5199b43793d7863b172f0cbb8b795eae04  WeeklyUpgrade01-source.zip' | sha256sum -c -
+            unzip -oq WeeklyUpgrade01-source.zip
+            git rm WeeklyUpgrade01-source.zip
+            git add .gitignore README.md BUILD-APK-FREE.txt app gradle gradlew gradlew.bat build.gradle.kts settings.gradle.kts gradle.properties
+            git update-index --chmod=+x gradlew
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Implement Smart Monthly Life Report and restore Pro source'
+            git push origin HEAD:refs/heads/feature/monthly-report
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  build:
+    needs: import-source
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.import-source.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Build APK
-        run: gradle assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Unit tests and APK builds
+        run: bash ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+      - name: Verify preview signature
+        run: '"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk'
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: DayNoteDaily-APK
-          path: app/build/outputs/apk/debug/*.apk
+          name: unit-test-results
+          path: app/build/test-results/testDebugUnitTest/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DayNoteDaily-1.2.0-preview
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DayNoteDaily-1.2.0-unsigned-release
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
