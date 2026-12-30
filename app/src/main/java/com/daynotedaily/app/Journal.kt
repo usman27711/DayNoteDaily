@@ -41,6 +41,13 @@ import kotlinx.coroutines.*
             SectionTitle(if(note.date==m.day) "Today’s journal" else "Daily journal")
             DateButton(note.date) { if(it!=note.date) m.navigate(Page.Journal,it) }
             Panel {
+                Label("ENTRY PROGRESS",Sage)
+                val filled=note.answers.count {it.isNotBlank()} + if(note.mood.isNotBlank()) 1 else 0
+                Strong("$filled of 7 reflection fields completed")
+                LinearProgressIndicator(progress={filled/7f},modifier=Modifier.fillMaxWidth())
+                Hint("Fill as much as you like. Your photos are optional.")
+            }
+            Panel {
                 Strong("Aaj ka mood")
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                     moods.forEach { mood ->
@@ -55,6 +62,7 @@ import kotlinx.coroutines.*
                 }
             }
             Panel {
+                Label("REFLECTIONS",Sage)
                 questions.forEachIndexed { i,label ->
                     OutlinedTextField(note.answers[i],{ text ->
                         m.journal=note.copy(answers=note.answers.toMutableList().also { it[i]=text })
@@ -99,9 +107,20 @@ import kotlinx.coroutines.*
     val c=LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(margins),verticalArrangement=gap) {
         SectionTitle("Settings","DayNote Pro  •  All features unlocked")
+        Label("PRIVACY & ACCESS",Sage)
         SecurityPanel(m.gate)
+        Label("PERSONALIZATION",Sage)
         ThemePanel(m)
+        Label("DATA & BACKUP",Sage)
+        val life=m.data.life ?: LifeData()
+        Panel {
+            Strong("Saved data")
+            Hint("${m.data.journals.size} journals · ${m.data.photos.size} photos")
+            Hint("${m.data.tasks.size} tasks · ${m.data.expenses.size} transactions")
+            Hint("${life.items.size} Life Manager records · ${life.days.size} habit check-ins")
+        }
         BackupPanel(m)
+        Label("NOTIFICATIONS",Sage)
         Panel {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Strong("Daily reminder",Modifier.weight(1f))
@@ -120,7 +139,7 @@ import kotlinx.coroutines.*
             Hint("Android may delay reminders to save battery.")
         }
         Panel {
-            Strong("DayNote Daily  1.1")
+            Strong("DayNote Daily  2.1.0")
             Hint("Offline  •  No account  •  No internet permission")
             Hint("App lock protects access to DayNote. Encryption applies to .dnb backups.")
         }

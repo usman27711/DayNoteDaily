@@ -38,7 +38,8 @@ data class Journal(
     val empty get() = mood.isBlank() && photos.isEmpty() && answers.all { it.isBlank() }
 }
 data class TaskItem(val id: Long = 0, val title: String = "", val due: String = today(),
-                    val done: Boolean = false, val alarm: String = "")
+                    val done: Boolean = false, val alarm: String = "", val category: String = "General",
+                    val priority: String = "Normal", val details: String = "")
 data class Expense(val id: Long=0, val title: String="", val amount: Long=0, val kind: String="Expense",
                    val category: String="General", val date: String=today())
 data class Records(val journals: List<Journal> = emptyList(), val tasks: List<TaskItem> = emptyList(),
@@ -53,7 +54,7 @@ data class Records(val journals: List<Journal> = emptyList(), val tasks: List<Ta
 }
 
 // Keep the original daynote.db and migrate the starter tables in place.
-class DayNoteDb private constructor(context: Context) : SQLiteOpenHelper(context, "daynote.db", null, 3) {
+class DayNoteDb private constructor(context: Context) : SQLiteOpenHelper(context, "daynote.db", null, 4) {
     companion object {
         @Volatile private var instance: DayNoteDb? = null
         fun get(context: Context): DayNoteDb = instance ?: synchronized(this) {
@@ -64,7 +65,7 @@ class DayNoteDb private constructor(context: Context) : SQLiteOpenHelper(context
         db.execSQL("""CREATE TABLE journal(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT UNIQUE, events TEXT, achievement TEXT, learned TEXT, mood TEXT, best TEXT, challenge TEXT, tomorrow TEXT, photo TEXT)""")
         db.execSQL("""CREATE TABLE tasks(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, due TEXT, done INTEGER DEFAULT 0)""")
         db.execSQL("""CREATE TABLE expenses(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, amount REAL, kind TEXT, category TEXT, date TEXT)""")
-        onUpgrade(db,1,3)
+        onUpgrade(db,1,4)
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
@@ -75,6 +76,11 @@ class DayNoteDb private constructor(context: Context) : SQLiteOpenHelper(context
         if(oldVersion < 3) {
             db.execSQL("CREATE TABLE life_items(id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, category TEXT NOT NULL, note TEXT NOT NULL, date TEXT NOT NULL, value INTEGER NOT NULL, target INTEGER NOT NULL)")
             db.execSQL("CREATE TABLE habit_days(id TEXT NOT NULL, date TEXT NOT NULL, PRIMARY KEY(id,date))")
+        }
+        if(oldVersion < 4) {
+            db.execSQL("ALTER TABLE tasks ADD COLUMN category TEXT NOT NULL DEFAULT 'General'")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN priority TEXT NOT NULL DEFAULT 'Normal'")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN details TEXT NOT NULL DEFAULT ''")
         }
     }
     fun saveLife(item: LifeItem) {
@@ -120,10 +126,11 @@ class DayNoteDb private constructor(context: Context) : SQLiteOpenHelper(context
     }
     fun saveTask(t: TaskItem): Long = putRow("tasks",t.id, ContentValues().apply {
         put("title",t.title); put("due",t.due); put("done",if(t.done) 1 else 0); put("alarm",t.alarm)
+        put("category",t.category); put("priority",t.priority); put("details",t.details)
     })
-    fun tasks(): List<TaskItem> = read("SELECT id,title,due,done,alarm FROM tasks ORDER BY done,due,alarm,id DESC") {
+    fun tasks(): List<TaskItem> = read("SELECT id,title,due,done,alarm,category,priority,details FROM tasks ORDER BY done,due,alarm,id DESC") {
         TaskItem(getLong(0),getString(1),runCatching { LocalDate.parse(getString(2)).toString() }.getOrDefault(today()),
-                 getInt(3)==1,getString(4).orEmpty())
+                 getInt(3)==1,getString(4).orEmpty(),getString(5),getString(6),getString(7))
     }
     fun deleteTask(id: Long) { writableDatabase.delete("tasks","id=?",arrayOf(id.toString())) }
     fun saveExpense(e: Expense): Long = putRow("expenses",e.id,ContentValues().apply {

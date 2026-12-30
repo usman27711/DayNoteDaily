@@ -59,19 +59,31 @@ private fun groups() = listOf(
     }
 }
 @Composable fun LifeHubScreen(m: DayModel) {
+    var search by remember {mutableStateOf("")}
+    val l=m.data.life ?: LifeData()
+    fun info(page:Page)=when(page) {
+        Page.Journal -> "${m.data.journals.size} entries"
+        Page.Tasks -> "${m.data.tasks.count {!it.done}} pending"
+        Page.Money -> "${m.data.period(m.day.take(7)).expenses.size} this month"
+        Page.History -> "Monthly & yearly"
+        Page.Settings -> "Privacy & backup"
+        else -> "${l.of(page.kind()).size} records"
+    }
     LazyColumn(contentPadding=margins,verticalArrangement=gap) {
         item { SectionTitle("Life manager","All your tools, organized in one place.") }
+        item { SearchField(search,{search=it},"Find a feature") }
         groups().forEach { (title, destinations) ->
-            item {
+            val visible=destinations.filter {search.isBlank() || listOf(title,it.title,it.detail).any {t->t.contains(search,true)}}
+            if(visible.isNotEmpty()) item {
                 Panel {
                     Label(title.uppercase(),Sage)
-                    destinations.forEach { d ->
+                    visible.forEach { d ->
                         Row(Modifier.fillMaxWidth().clickable {m.navigate(d.page)}.padding(vertical=9.dp),
                             verticalAlignment=Alignment.CenterVertically) {
                             Box(Modifier.size(42.dp).background(Mint,RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center) {
                                 Icon(d.icon,null,tint=Sage)
                             }
-                            Column(Modifier.padding(horizontal=12.dp).weight(1f)) { Strong(d.title); Hint(d.detail) }
+                            Column(Modifier.padding(horizontal=12.dp).weight(1f)) { Strong(d.title); Hint(d.detail); Hint(info(d.page),Sage) }
                             Icon(Icons.Outlined.ChevronRight,null,tint=Muted)
                         }
                     }
@@ -89,9 +101,30 @@ private fun groups() = listOf(
     var month by remember { mutableStateOf(m.day.take(7)) }
     var editing by remember { mutableStateOf<LifeItem?>(null) }
     var habitDate by remember { mutableStateOf(m.day) }
+    var category by remember {mutableStateOf("All categories")}
+    var status by remember {mutableStateOf("All")}
+    var sort by remember {mutableStateOf("Newest")}
+    val statuses=when(kind) {
+        LifeKind.HABIT->listOf("All","Pending","Done")
+        LifeKind.GOAL,LifeKind.CHECKLIST->listOf("All","In progress","Completed")
+        LifeKind.BUDGET->listOf("All","Within limit","Over limit")
+        else->listOf("All")
+    }
+    fun state(i:LifeItem)=when(kind) {
+        LifeKind.HABIT->if(life.completed(i.id,habitDate)) "Done" else "Pending"
+        LifeKind.GOAL->if(i.value==i.target) "Completed" else "In progress"
+        LifeKind.CHECKLIST->if(i.value==1L) "Completed" else "In progress"
+        LifeKind.BUDGET->if(i.budgetSpent(m.data.expenses)>i.target) "Over limit" else "Within limit"
+        else->"All"
+    }
     val all=life.of(kind)
-    val filtered=all.filter { (search.isBlank() || listOf(it.title,it.category,it.note).any { text -> text.contains(search,true) }) &&
-        (kind!=LifeKind.BUDGET || it.date.startsWith(month)) }
+    val scoped=all.filter { (kind !in listOf(LifeKind.BUDGET,LifeKind.WELLNESS) || it.date.startsWith(month)) &&
+        (kind!=LifeKind.HABIT || it.date<=habitDate) }
+    val filtered=scoped.filter { (search.isBlank() || listOf(it.title,it.category,it.note,it.date).any { text -> text.contains(search,true) }) &&
+        (category=="All categories" || it.category.ifBlank {"Uncategorized"}==category) &&
+        (status=="All"||state(it)==status) }.let { list ->
+            when(sort) {"A–Z"->list.sortedBy {it.title.lowercase()};"Oldest"->list.sortedBy {it.date};else->list.sortedByDescending {it.date}}
+        }
     fun newItem():LifeItem {
         if(kind==LifeKind.WELLNESS) return all.firstOrNull { it.date==m.day } ?: LifeItem(kind=kind,title="Wellness",date=m.day,category="Okay")
         return LifeItem(kind=kind,date=if(kind==LifeKind.BUDGET) "$month-01" else m.day)
@@ -101,15 +134,18 @@ private fun groups() = listOf(
             TextButton(onClick={m.navigate(Page.LifeHub)},contentPadding=PaddingValues(0.dp)) { Text("‹ All categories") }
             SectionTitle(d.title,d.detail)
         }
-        if(kind==LifeKind.BUDGET) item {
+        if(kind in listOf(LifeKind.BUDGET,LifeKind.WELLNESS)) item {
+            MonthNav(month) {month=it;category="All categories";status="All"}
             Panel {
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    IconButton(onClick={month=YearMonth.parse(month).minusMonths(1).toString()}) { Icon(Icons.Outlined.ChevronLeft,"Previous month") }
-                    Strong(month.monthName(),Modifier.weight(1f))
-                    IconButton(onClick={month=YearMonth.parse(month).plusMonths(1).toString()}) { Icon(Icons.Outlined.ChevronRight,"Next month") }
+                if(kind==LifeKind.BUDGET) {
+                    Strong("Total expenses: ${m.data.period(month).spent.rs()}")
+                    Hint("${scoped.count {state(it)=="Over limit"}} over limit · ${scoped.size} budgets")
+                    Hint("Budgets may overlap; limits are evaluated individually.")
+                } else {
+                    Strong("${scoped.size} days logged")
+                    if(scoped.isNotEmpty()) Hint("Average: ${scoped.map {it.value}.average().let {String.format(java.util.Locale.US,"%.1f",it)}} glasses · ${scoped.map {it.target}.average().toInt()} sleep minutes per logged day")
+                    Hint("Only your recorded days are included.")
                 }
-                val spent=m.data.period(month).spent
-                Hint("Total expenses this month: ${spent.rs()}")
             }
         }
         if(kind==LifeKind.HABIT) item {
@@ -123,13 +159,24 @@ private fun groups() = listOf(
         item {
             Primary(if(kind==LifeKind.WELLNESS) "Log today's wellness" else "Add ${when(kind) {
                 LifeKind.HABIT->"habit";LifeKind.GOAL->"goal";LifeKind.NOTE->"note";LifeKind.BUDGET->"budget";else->"checklist item"
-            }}",Icons.Outlined.Add) { editing=newItem() }
+            }}",Icons.Outlined.Add) { if(kind==LifeKind.WELLNESS) month=m.day.take(7); editing=newItem() }
         }
-        if(kind in listOf(LifeKind.NOTE,LifeKind.CHECKLIST,LifeKind.GOAL)) item {
-            OutlinedTextField(search,{search=it},Modifier.fillMaxWidth(),singleLine=true,label={Text("Search")},leadingIcon={Icon(Icons.Outlined.Search,null)})
+        if(kind in listOf(LifeKind.GOAL,LifeKind.CHECKLIST)) item { Panel {
+            val done=scoped.count {state(it)=="Completed"}
+            Strong("$done of ${scoped.size} completed")
+            if(scoped.isNotEmpty()) LinearProgressIndicator(progress={done.toFloat()/scoped.size},modifier=Modifier.fillMaxWidth())
+        } }
+        item { SearchField(search,{search=it},"Search ${d.title.lowercase()}") }
+        if(statuses.size>1) item { FilterRow(statuses,status){status=it} }
+        if(kind!=LifeKind.WELLNESS) item {
+            FilterRow(listOf("All categories")+scoped.map {it.category.ifBlank {"Uncategorized"}}.distinct().sorted(),category){category=it}
         }
-        if(filtered.isEmpty()) item { Empty(d.icon,"Nothing here yet","Add your first record using the button above.") }
-        items(filtered,key={it.id}) { item ->
+        item { FilterRow(listOf("Newest","Oldest","A–Z"),sort){sort=it};Hint("${filtered.size} of ${scoped.size} records") }
+        if(filtered.isEmpty()) item { Empty(d.icon,if(scoped.isEmpty()) "Nothing here yet" else "No matching records","Add a record or change filters.") }
+        val grouped=if(kind in listOf(LifeKind.NOTE,LifeKind.GOAL,LifeKind.CHECKLIST,LifeKind.HABIT)) filtered.groupBy {it.category.ifBlank {"Uncategorized"}} else mapOf("" to filtered)
+        grouped.forEach { (group,records) ->
+        if(group.isNotBlank()) item { Label("$group · ${records.size}") }
+        items(records,key={it.id}) { item ->
             Panel {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     if(kind==LifeKind.HABIT) Checkbox(checked=life.completed(item.id,habitDate),
@@ -163,8 +210,20 @@ private fun groups() = listOf(
                     LifeKind.WELLNESS -> Hint("Water: ${item.value} glasses · Sleep: ${item.target/60}h ${item.target%60}m · Energy: ${item.category}")
                     else -> Unit
                 }
+                if(kind==LifeKind.HABIT) {
+                    val days=(6 downTo 0).map {java.time.LocalDate.parse(habitDate).minusDays(it.toLong()).toString()}
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                        days.forEach {day -> Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                            Hint(day.pretty("EEE"))
+                            Icon(if(life.completed(item.id,day)) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                                if(life.completed(item.id,day)) "Completed" else "Not completed",tint=if(life.completed(item.id,day)) Sage else Muted)
+                        }}
+                    }
+                }
+                if(kind in listOf(LifeKind.NOTE,LifeKind.GOAL,LifeKind.CHECKLIST)) Hint("Created ${item.date.pretty("d MMM yyyy")}")
                 if(item.note.isNotBlank()) Text(item.note,fontSize=14.sp,color=Ink)
             }
+        }
         }
     }
     editing?.let { item -> LifeEditor(m,item,all,onClose={editing=null}) { saved -> m.saveLife(saved);editing=null } }
@@ -178,10 +237,10 @@ private fun groups() = listOf(
     var target by remember {mutableStateOf(if(item.kind==LifeKind.BUDGET) (if(item.target==0L) "" else java.math.BigDecimal.valueOf(item.target,2).toPlainString()) else if(item.target==0L && item.kind==LifeKind.GOAL) "" else item.target.toString())}
     var error by remember {mutableStateOf("")}
     val kind=item.kind
-    AlertDialog(onDismissRequest=onClose,title={Text("Edit ${kind.name.lowercase()}")},text={
+    AlertDialog(onDismissRequest=onClose,title={Text("${if(existing.any {it.id==item.id}) "Edit" else "New"} ${kind.name.lowercase()}")},text={
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)) {
             if(kind!=LifeKind.WELLNESS) OutlinedTextField(title,{title=it},label={Text("Title")},singleLine=true,modifier=Modifier.fillMaxWidth())
-            if(kind in listOf(LifeKind.NOTE,LifeKind.CHECKLIST,LifeKind.BUDGET)) OutlinedTextField(category,{category=it},
+            if(kind!=LifeKind.WELLNESS) OutlinedTextField(category,{category=it},
                 label={Text(if(kind==LifeKind.BUDGET) "Expense category (blank = all)" else "Category")},singleLine=true,modifier=Modifier.fillMaxWidth())
             if(kind==LifeKind.BUDGET) {
                 val cats=m.data.expenses.filter { it.kind=="Expense" }.map { it.category }.distinct().sorted()

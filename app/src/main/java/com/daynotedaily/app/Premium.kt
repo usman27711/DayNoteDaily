@@ -69,7 +69,7 @@ val LocalFiles=staticCompositionLocalOf<FileActions>{error("File actions missing
     val actions=LocalFiles.current
     Panel {
         Strong("Encrypted backup")
-        Hint("Save your entries, photos, tasks and money in a password-protected .dnb file. App lock and preferences stay on this phone.")
+        Hint("Save your entries, photos, tasks, money and Life Manager records in a password-protected .dnb file. App lock and preferences stay on this phone.")
         Primary("Create backup",Icons.Outlined.Lock,click=actions.save)
         OutlinedButton(onClick=actions.restore,modifier=Modifier.fillMaxWidth()) {Text("Restore encrypted backup")}
         TextButton(onClick=actions.legacy){Text("Restore an older ZIP backup")}
@@ -84,7 +84,7 @@ val LocalFiles=staticCompositionLocalOf<FileActions>{error("File actions missing
         Surface(shape=corners,color=Color.White) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=gap) {
                 Strong(if(restore) "Restore backup" else "Protect backup")
-                Hint(if(restore) "This replaces all current records and photos. Export a copy first to keep them." else
+                Hint(if(restore) "This replaces current records and photos covered by the backup. Older backups keep Life Manager records. Export a copy first." else
                     "Use a unique password of at least 8 characters. It cannot be recovered. Cancelling leaves an empty file.")
                 SecretField("Backup password",pwd){pwd=it}
                 if(!restore) SecretField("Confirm password",check){check=it}

@@ -75,6 +75,7 @@ private fun Records.json(): ByteArray {
     }
     val todos = tasks.map { t ->
         JSONObject().put("title",t.title).put("due",t.due).put("alarm",t.alarm).put("done",t.done)
+            .put("category",t.category).put("priority",t.priority).put("details",t.details)
     }
     val transactions = expenses.map { e ->
         JSONObject().put("title",e.title).put("date",e.date).put("paisa",e.amount)
@@ -104,7 +105,8 @@ private fun parseData(data: String): Records {
     val tasks = obj.getJSONArray("tasks").objects().map { t ->
         val alarm = t.getString("alarm")
         if (alarm.isNotEmpty()) require(alarm.length==5 && LocalTime.parse(alarm).toString()==alarm)
-        TaskItem(title=t.getString("title"),due=t.day("due"),alarm=alarm,done=t.getBoolean("done"))
+        TaskItem(title=t.getString("title"),due=t.day("due"),alarm=alarm,done=t.getBoolean("done"),
+            category=t.optString("category","General"),priority=t.optString("priority","Normal"),details=t.optString("details",""))
     }
     val transactions = obj.getJSONArray("money").objects().map { e ->
         Expense(title=e.getString("title"),date=e.day("date"),amount=e.getLong("paisa"),

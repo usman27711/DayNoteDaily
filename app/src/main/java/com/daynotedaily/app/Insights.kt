@@ -139,6 +139,17 @@ fun Context.writeReport(uri:Uri,all:Records,key:String) {
             sheet.canvas.drawRect(115f,y-10f,115f+250*sum.toFloat()/max,y.toFloat(),paint)
             pair(label,sum.rs())
         }
+        if(key.length==7) {
+            val report=all.lifeOverview(key,today())
+            next();section("Life manager / monthly activity")
+            pair("Habit check-ins","${report.habitChecks} / ${report.habitOpportunities}")
+            pair("Wellness days",report.wellnessDays.toString())
+            pair("Notes created",report.notesCreated.toString())
+            pair("Budgets exceeded","${report.exceeded} / ${report.budgets}")
+            y+=12;section("Current snapshot (not historical)")
+            pair("Goals achieved","${report.goalsDone} / ${report.goals}")
+            pair("Checklist items done","${report.checklistDone} / ${report.checklist}")
+        }
         if(data.expenses.isNotEmpty()) {
             fun table() {
                 next();section("Money records")

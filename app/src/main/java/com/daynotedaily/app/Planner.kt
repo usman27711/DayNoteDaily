@@ -59,11 +59,16 @@ import java.time.*
     Editor(if(edit) "Edit task" else "New task",m.busy,{m.taskForm=null},{
         when {
             t.title.isBlank() -> m.toast("Enter a task name")
+            t.title.length>150 || t.category.length>100 || t.details.length>10000 -> m.toast("Title, category or details are too long")
             (t.trigger() ?: Long.MAX_VALUE)<=System.currentTimeMillis() -> m.toast("Choose a future time or switch off the reminder")
-            else -> m.saveTask(t.copy(title=t.title.trim()))
+            else -> m.saveTask(t.copy(title=t.title.trim(),category=t.category.trim().ifBlank {"General"},details=t.details.trim()))
         }
     }, if(edit) { { m.ask("Delete this task?") { m.deleteTask(t) } } } else null) {
         Field("Task name",t.title) { t=t.copy(title=it) }
+        Field("Category",t.category) { t=t.copy(category=it) }
+        Label("PRIORITY")
+        Choice(taskPriorities,t.priority) { t=t.copy(priority=it) }
+        OutlinedTextField(t.details,{t=t.copy(details=it)},Modifier.fillMaxWidth(),label={Text("Details / next action")},minLines=2)
         Label("DUE DATE")
         DateButton(t.due) { t=t.copy(due=it) }
         if(!t.done) {
@@ -88,20 +93,38 @@ import java.time.*
                 textDecoration=if(t.done) TextDecoration.LineThrough else TextDecoration.None)
             val date=if(t.due==m.day) "Today" else t.due.pretty("d MMM yyyy")
             Hint(date+if(t.alarm.isNotBlank()) "  •  "+t.alarm.clock() else "",if(!t.done && t.due<m.day) Clay else Muted)
+            Hint("${t.category} · ${t.priority} priority",if(t.priority=="High" && !t.done) Clay else Muted)
+            if(t.details.isNotBlank()) Text(t.details,fontSize=13.sp,maxLines=2,overflow=TextOverflow.Ellipsis,color=Muted)
         }
         IconButton(onClick={m.taskForm=t}) { Icon(Icons.Outlined.Edit,"Edit task",Modifier.size(18.dp),tint=Muted) }
     }
 }
 @Composable fun TasksScreen(m: DayModel) {
     val tasks=m.data.tasks
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("All") }
+    var category by remember { mutableStateOf("All categories") }
+    val states=listOf("Overdue","Today","Upcoming","Completed")
+    val visible=tasks.filter { it.matches(query) && (filter=="All"||it.state(m.day)==filter) &&
+        (category=="All categories"||it.category==category) }
     LazyColumn(contentPadding=margins,verticalArrangement=gap) {
-        item { SectionTitle("My tasks","${m.data.done} of ${tasks.size} completed") }
+        item { SectionTitle("Task planner","Manage priorities, deadlines and reminders.") }
+        item { Panel {
+            Strong("${m.data.done} of ${tasks.size} completed")
+            if(tasks.isNotEmpty()) LinearProgressIndicator(progress={m.data.done.toFloat()/tasks.size},modifier=Modifier.fillMaxWidth())
+            states.forEach { state -> Hint("$state: ${tasks.count {it.state(m.day)==state}}",if(state=="Overdue") Clay else Muted) }
+        } }
         item { Primary("Add task",Icons.Outlined.Add) { m.taskForm=TaskItem() } }
-        if(tasks.isEmpty()) item { Empty(Icons.Outlined.CheckCircle,"Plan your next step","Add a task with a due date and an optional reminder.") }
-        listOf(false,true).forEach { done ->
-            val group=tasks.filter { it.done==done }
+        item { SearchField(query,{query=it},"Search tasks") }
+        item { FilterRow(listOf("All")+states,filter) { filter=it } }
+        if(tasks.map {it.category}.distinct().isNotEmpty()) item {
+            FilterRow(listOf("All categories")+tasks.map {it.category}.distinct().sorted(),category) { category=it }
+        }
+        if(visible.isEmpty()) item { Empty(Icons.Outlined.CheckCircle,if(tasks.isEmpty()) "Plan your next step" else "No matching tasks","Add a task or change the filters.") }
+        states.forEach { state ->
+            val group=visible.filter {it.state(m.day)==state}.sortedWith(compareByDescending<TaskItem> {taskPriorities.indexOf(it.priority)}.thenBy {it.due})
             if(group.isNotEmpty()) {
-                item { Label(if(done) "COMPLETED" else "TO DO") }
+                item { Label(state.uppercase()+"  ·  "+group.size) }
                 items(group,key={ it.id }) { t -> Panel { TaskLine(t,m) } }
             }
         }
@@ -168,23 +191,36 @@ import java.time.*
 }
 @Composable fun ExpensesScreen(m: DayModel) {
     val data=remember(m.data,m.month) { m.data.period(m.month) }
+    var query by remember {mutableStateOf("")}
+    var kind by remember {mutableStateOf("All")}
+    var cat by remember(m.month) {mutableStateOf("All categories")}
+    val visible=data.expenses.filter {it.matches(query) && (kind=="All"||it.kind==kind) && (cat=="All categories"||it.category==cat)}
     LazyColumn(contentPadding=margins,verticalArrangement=gap) {
-        item { SectionTitle("Money","Income and expenses in PKR") }
+        item { SectionTitle("Money manager","Income, expenses and budgets in PKR") }
         item { MonthNav(m.month) {m.month=it} }
-        item {
-            Panel {
-                Label("MONTHLY BALANCE")
-                Text((data.income-data.spent).rs(),fontSize=26.sp,fontWeight=FontWeight.Bold,color=Ink)
-                Totals(data)
+        item { Panel {
+            Label("MONTHLY BALANCE")
+            Text((data.income-data.spent).rs(),fontSize=26.sp,fontWeight=FontWeight.Bold,color=Ink)
+            Totals(data)
+            Hint("${data.expenses.size} transactions · Average expense ${data.average.rs()}")
+            Primary("Manage budgets",Icons.Outlined.AccountBalanceWallet) {m.navigate(Page.Budgets)}
+        } }
+        if(data.spent>0) item { Panel {
+            Label("EXPENSE BREAKDOWN",Sage)
+            data.expenses.categoryTotals().forEach { (name,sum) ->
+                Row { Strong(name,Modifier.weight(1f));Strong(sum.rs()) }
+                LinearProgressIndicator(progress={sum.toFloat()/data.spent},modifier=Modifier.fillMaxWidth())
             }
+        } }
+        item { Primary("Add record",Icons.Outlined.Add) { m.moneyForm=Expense(date=if(m.month==m.day.take(7)) m.day else m.month+"-01") } }
+        item { SearchField(query,{query=it},"Search transactions") }
+        item { FilterRow(listOf("All","Income","Expense"),kind){kind=it} }
+        item { FilterRow(listOf("All categories")+data.expenses.map {it.category}.distinct().sorted(),cat){cat=it} }
+        if(visible.isEmpty()) item { Empty(Icons.Outlined.Payments,"No matching records","Add an income or expense or change filters.") }
+        else item { Hint("${visible.size} matching transactions · Net ${(visible.filter{it.kind=="Income"}.sumOf{it.amount}-visible.filter{it.kind=="Expense"}.sumOf{it.amount}).rs()}") }
+        visible.groupBy {it.date}.toSortedMap(compareByDescending {it}).forEach { (date,records) ->
+            item { Label(date.pretty().uppercase()) }
+            items(records,key={it.id}) { e -> Panel { MoneyLine(e,m) } }
         }
-        item {
-            Primary("Add record",Icons.Outlined.Add) {
-                m.moneyForm=Expense(date=if(m.month==m.day.take(7)) m.day else m.month+"-01")
-            }
-        }
-        if(data.expenses.isEmpty()) item { Empty(Icons.Outlined.Payments,"No records this month","Add income or expenses to see your balance.") }
-        else item { Label("RECORDS   •   TAP TO EDIT") }
-        items(data.expenses,key={it.id}) { e -> Panel { MoneyLine(e,m) } }
     }
 }

@@ -22,7 +22,7 @@ import java.time.YearMonth
     val month=YearMonth.parse(m.month)
     val offset=month.atDay(1).dayOfWeek.value-1
     val days=month.lengthOfMonth()
-    val marked=period.journals.map { it.date }+period.tasks.map { it.due }+period.expenses.map { it.date }
+    val marked=period.journals.map { it.date }+period.tasks.map { it.due }+period.expenses.map { it.date } + (m.data.life?.items.orEmpty().map {it.date}) + (m.data.life?.days.orEmpty().map {it.date})
     Panel {
         Row {
             "MTWTFSS".forEach { Text(it.toString(),Modifier.weight(1f),textAlign=TextAlign.Center,fontSize=12.sp,color=Muted) }
@@ -52,6 +52,8 @@ import java.time.YearMonth
 }
 @Composable fun HistoryScreen(m: DayModel) {
     var yearly by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var mood by remember { mutableStateOf("All moods") }
     val c=LocalContext.current
     val period=remember(m.data,m.month,yearly) { m.data.period(if(yearly) m.month.take(4) else m.month) }
     val day=m.data.period(m.selected)
@@ -69,6 +71,7 @@ import java.time.YearMonth
         }
         if(!yearly) {
             item { SmartMonthlyReport(m.data,m.month,m.day) }
+            item { LifeReportPanel(m.data,m.month,m.day) }
             item { CalendarGrid(m,period) }
             item {
                 Panel {
@@ -81,6 +84,16 @@ import java.time.YearMonth
                     Primary(if(note==null) "Write entry" else "Open entry",Icons.AutoMirrored.Outlined.MenuBook) { m.navigate(Page.Journal,m.selected) }
                     day.tasks.forEach { TaskLine(it,m) }
                     day.expenses.forEach { MoneyLine(it,m) }
+                    val life=m.data.life ?: LifeData()
+                    val checks=life.days.count {it.date==m.selected}
+                    val records=life.items.filter {it.date==m.selected}
+                    if(checks>0 || records.isNotEmpty()) {
+                        HorizontalDivider()
+                        Label("LIFE MANAGER")
+                        Hint("$checks habit check-ins · ${records.size} other records")
+                        records.groupBy {it.kind}.forEach { (kind,items) -> Hint("${kind.name.lowercase().replaceFirstChar {it.uppercase()}}: ${items.size}") }
+                        TextButton(onClick={m.navigate(Page.LifeHub)}) {Text("Open life manager")}
+                    }
                 }
             }
         }
@@ -112,8 +125,11 @@ import java.time.YearMonth
             }
         }
         else if(period.journals.isNotEmpty()) {
-            item { Label("ALL ENTRIES THIS MONTH") }
-            items(period.journals,key={it.date}) { n ->
+            item { Label("ALL ENTRIES THIS MONTH"); SearchField(query,{query=it},"Search journal text")
+                FilterRow(listOf("All moods")+moods,mood){mood=it} }
+            val shown=period.journals.filter {it.matches(query)&&(mood=="All moods"||it.mood==mood)}
+            if(shown.isEmpty()) item { Hint("No matching entries. Change search or mood.") }
+            items(shown,key={it.date}) { n ->
                 Panel(Modifier.clip(corners).clickable { m.navigate(Page.Journal,n.date) }) {
                     Strong(n.date.pretty("EEE, d MMM")+"    "+n.mood)
                     Text(n.preview,maxLines=2,overflow=TextOverflow.Ellipsis,color=Muted)
