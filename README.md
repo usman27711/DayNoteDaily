@@ -1,6 +1,6 @@
 # DayNote Daily
 
-Personal Android diary for Usman. Package `com.daynotedaily.app`, version 2.0.0 (5).
+Personal Android diary for Usman. Package `com.daynotedaily.app`, version 2.1.0 (6).
 Supports Android 8.0 (API 26) and later. This project continues the DayNote Daily
 starter from usman27711/DayNoteDaily at 40cedc8, using its original SQLite tables,
 Compose screens and the application files in the starter archive.
@@ -10,7 +10,7 @@ Compose screens and the application files in the starter archive.
 All features are available offline. This personal edition has no ads, billing or account.
 Install a correctly signed update over the original DayNote Daily personal release to keep its records.
 Before updating, use Settings → Export backup in 1.0 as a precaution and keep the old ZIP private.
-SQLite schema version 3 adds two tables without changing existing data.
+SQLite schema version 4 adds task category, priority and details to version 3. Existing records are preserved.
 
 - **Settings → Set PIN** asks for a new six-digit DayNote PIN twice. Store it safely. There is no forgotten-PIN reset. The app locks on leaving it, including visits to the system file picker. Enable **Fingerprint / biometrics** separately on Android 9+ devices that have enrolled biometrics. Any method Android accepts through its biometric prompt may be used. Keep your PIN for fallback. You can turn the lock off by entering the PIN.
 - **Settings → Colour theme** offers Forest, Ocean, Plum and Sunset.
@@ -48,6 +48,17 @@ Productivity, Money, Wellbeing, and Insights & security group the existing and n
 
 The new records are included in encrypted backups and remain offline. The Smart Monthly
 Life Report continues to summarize journal, task and money records as before.
+
+## 2.1.0 — Managed Life
+
+Task planner now groups overdue, today, upcoming and completed tasks, with categories,
+priority, searchable details, and due dates. Money shows category totals and filterable
+transactions grouped by date. Life Manager includes record counts, search, status and
+category filters, sorting, per-category grouping and a seven-day habit view.
+History searches journal text/moods, marks days with Life Manager records, and includes
+monthly habit, wellness, note and budget activity in the report and PDF. Goals and checklists
+are current snapshots, not historic completion events. Settings shows counts of saved data.
+Backups preserve the new task metadata; older backups default it to General/Normal/empty.
 
 ## Phone guide
 
