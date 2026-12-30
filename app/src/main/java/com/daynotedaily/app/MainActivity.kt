@@ -39,7 +39,7 @@ val Muted = Color(0xFF61716A)
 val Clay = Color(0xFFAE4938)
 val Sand = Color(0xFFFFE8C5)
 
-enum class Page { Today, Journal, Tasks, Money, History, Settings }
+enum class Page { Today, Journal, Tasks, Money, History, Settings, LifeHub, Habits, Goals, Notes, Wellness, Budgets, Checklists }
 class MainActivity : ComponentActivity() {
     private val model by viewModels<DayModel>()
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -167,6 +167,11 @@ class DayModel(val app: Application): AndroidViewModel(app) {
         selected=e.date; month=e.date.take(7)
     }) { db.saveExpense(e) }
     fun deleteExpense(e: Expense) = runJob("Record deleted",{moneyForm=null}) { db.deleteExpense(e.id) }
+    fun saveLife(item: LifeItem) = runJob("Saved") { db.saveLife(item) }
+    fun deleteLife(item: LifeItem) = runJob("Deleted") { db.deleteLife(item.id) }
+    fun toggleHabit(item: LifeItem, day: String, done: Boolean) = runJob {
+        require(day >= item.date); db.markHabit(item.id,day,done)
+    }
     fun changeReminder(t: String) {
         time=t
         app.preferences.edit().putString("daily",t).apply()
@@ -208,12 +213,15 @@ fun DayNoteApp(m: DayModel) {
     MaterialTheme(colorScheme = lightColorScheme(primary=Sage, onPrimary=Color.White, secondaryContainer=Mint,
         background=Cream,surface=Color.White, onBackground=Ink,onSurface=Ink,onSurfaceVariant=Muted,
         surfaceContainerHigh=Cream, surfaceContainerLowest=Color.White, outline=Muted,outlineVariant=Color(0xFFD9DFD9))) {
-        BackHandler(enabled=m.busy || m.page!=Page.Today) { if(!m.busy) m.navigate(Page.Today) }
+        BackHandler(enabled=m.busy || m.page!=Page.Today) { if(!m.busy) m.navigate(if(m.page in lifePages) Page.LifeHub else Page.Today) }
         Scaffold(containerColor=Cream,topBar={
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start=19.dp,end=8.dp).heightIn(min=56.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 Icon(androidx.compose.ui.res.painterResource(R.drawable.daynote),null,Modifier.size(31.dp),tint=Color.Unspecified)
                 Text("DayNote Daily",Modifier.padding(start=9.dp).weight(1f),color=Ink,fontWeight=FontWeight.Bold,fontSize=19.sp)
+                IconButton(onClick={m.navigate(Page.LifeHub)}) {
+                    Icon(Icons.Outlined.Apps,"All categories",tint=Sage)
+                }
                 Text("PRO",modifier=Modifier.background(Mint,RoundedCornerShape(9.dp)).padding(horizontal=8.dp,vertical=4.dp),fontSize=10.sp,color=Sage,fontWeight=FontWeight.Bold)
                 IconButton(onClick={m.navigate(if(m.page==Page.Settings) Page.Today else Page.Settings)}) {
                     Icon(if(m.page==Page.Settings) Icons.Outlined.Close else Icons.Outlined.Settings,
@@ -244,6 +252,8 @@ fun DayNoteApp(m: DayModel) {
                             Page.Money -> ExpensesScreen(m)
                             Page.History -> HistoryScreen(m)
                             Page.Settings -> SettingsScreen(m)
+                            Page.LifeHub -> LifeHubScreen(m)
+                            else -> LifeScreen(m)
                         }
                     }
                 } else if(!m.busy) Button(onClick={m.reload()}) { Text("Reload records") }

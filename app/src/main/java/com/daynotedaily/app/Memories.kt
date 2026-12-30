@@ -82,6 +82,10 @@ private fun Records.json(): ByteArray {
     }
     return JSONObject().put("format","DayNoteDaily/1").put("journal",JSONArray(entries))
         .put("tasks",JSONArray(todos)).put("money",JSONArray(transactions))
+        .apply { life?.let { l -> put("life",JSONObject().put("items",JSONArray(l.items.map { i ->
+            JSONObject().put("id",i.id).put("kind",i.kind.name).put("title",i.title).put("category",i.category)
+                .put("note",i.note).put("date",i.date).put("value",i.value).put("target",i.target)
+        })).put("days",JSONArray(l.days.map { d -> JSONObject().put("id",d.id).put("date",d.date) }))) } }
         .toString().toByteArray().also { require(it.size <= RECORD_LIMIT) }
 }
 private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
@@ -108,7 +112,13 @@ private fun parseData(data: String): Records {
             require(it.kind in listOf("Expense","Income") && it.amount in 1L..999999999999L)
         }
     }
-    return Records(notes,tasks,transactions)
+    val life = if(obj.has("life")) obj.getJSONObject("life").let { l ->
+        LifeData(l.getJSONArray("items").objects().map { i ->
+            LifeItem(i.getString("id"),LifeKind.valueOf(i.getString("kind")),i.getString("title"),
+                i.getString("category"),i.getString("note"),i.day("date"),i.getLong("value"),i.getLong("target"))
+        },l.getJSONArray("days").objects().map { HabitDay(it.getString("id"),it.day("date")) }).checked()
+    } else null
+    return Records(notes,tasks,transactions,life)
 }
 fun Context.exportZip(uri: Uri, data: Records) {
     val raw = data.json()

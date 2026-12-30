@@ -175,6 +175,9 @@ fun pickTime(c: Context, time: String, select: (String)->Unit) {
             }
         }
         item {
+            LifeDashboard(m)
+        }
+        item {
             Panel {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Strong("Tasks",Modifier.weight(1f))
