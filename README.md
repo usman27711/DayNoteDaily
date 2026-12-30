@@ -1,6 +1,6 @@
 # DayNote Daily
 
-Personal Android diary for Usman. Package `com.daynotedaily.app`, version 1.2.0 (4).
+Personal Android diary for Usman. Package `com.daynotedaily.app`, version 2.0.0 (5).
 Supports Android 8.0 (API 26) and later. This project continues the DayNote Daily
 starter from usman27711/DayNoteDaily at 40cedc8, using its original SQLite tables,
 Compose screens and the application files in the starter archive.
@@ -10,13 +10,13 @@ Compose screens and the application files in the starter archive.
 All features are available offline. This personal edition has no ads, billing or account.
 Install a correctly signed update over the original DayNote Daily personal release to keep its records.
 Before updating, use Settings → Export backup in 1.0 as a precaution and keep the old ZIP private.
-The SQLite schema is unchanged.
+SQLite schema version 3 adds two tables without changing existing data.
 
 - **Settings → Set PIN** asks for a new six-digit DayNote PIN twice. Store it safely. There is no forgotten-PIN reset. The app locks on leaving it, including visits to the system file picker. Enable **Fingerprint / biometrics** separately on Android 9+ devices that have enrolled biometrics. Any method Android accepts through its biometric prompt may be used. Keep your PIN for fallback. You can turn the lock off by entering the PIN.
 - **Settings → Colour theme** offers Forest, Ocean, Plum and Sunset.
 - **History → Monthly** or **Yearly** shows the spending chart under the report. It compares expenses to the previous period, includes average expense and savings rate, and counts the longest streak of consecutive journal days within the period. Task completion uses deadlines. If no income was recorded, the savings rate is omitted.
 - **Save PDF report** exports the selected period. PDFs include financial details and activity counts. Long transaction labels may be shortened to fit. These reports are unencrypted and exclude journal text, task titles and photos.
-- **Settings → Create backup** asks for a file location first, then a password. Wait for the success message. Cancelling may leave an empty file. Keep the password private. Recovery requires this password even if you remember the app PIN. Use **Restore encrypted backup** to restore the .dnb file, including photo copies. **Restore an older ZIP backup** accepts original 1.0 backups. Restoring replaces all current records. Back up first. Your theme, daily reminder preference and PIN remain local to the device.
+- **Settings → Create backup** asks for a file location first, then a password. Wait for the success message. Cancelling may leave an empty file. Keep the password private. Recovery requires this password even if you remember the app PIN. Use **Restore encrypted backup** to restore the .dnb file, including photo copies. **Restore an older ZIP backup** accepts original 1.0 backups. Restoring a v2.0 backup replaces all current records. Older backups replace journal, tasks and transactions but leave the new Life Manager records intact. Back up first. Your theme, daily reminder preference and PIN remain local to the device.
 
 ## Weekly Upgrade #01 — Smart Monthly Life Report
 
@@ -33,6 +33,21 @@ and an unsigned release with the original package `com.daynotedaily.app`. The la
 must be signed privately with the original release key before updating the Pro APK.
 Do not uninstall the existing app. Export an encrypted backup before attempting an
 in-place update. The preview is not an in-place update and starts with separate storage.
+
+## Life Manager 2.0 — categorized tools
+
+From Today, tap All categories or the grid icon at the top. Journal & memories,
+Productivity, Money, Wellbeing, and Insights & security group the existing and new modules.
+
+- Habit tracker: daily check-ins, past-date check-ins, current streaks.
+- Goals: numerical targets, progress and quick +1 / -1 controls.
+- Quick notes: title, category, searchable notes.
+- Checklists: categorized, searchable, tickable items.
+- Monthly budgets: all-expense or category-specific limits, using actual PKR expenses for the chosen month.
+- Wellness: personal water, sleep-minute and energy logs, one record per date. Not medical advice.
+
+The new records are included in encrypted backups and remain offline. The Smart Monthly
+Life Report continues to summarize journal, task and money records as before.
 
 ## Phone guide
 
@@ -55,7 +70,7 @@ The release output is `app/build/outputs/apk/release/app-release-unsigned.apk`.
 Sign it with Android Build Tools apksigner and the same private key for subsequent updates.
 Increment versionCode before publishing an update. The signing key is excluded from the source.
 
-The public GitHub Actions workflow runs unit tests and builds debug and unsigned release artifacts on pushes to main or feature/monthly-report and manual runs.
+The public GitHub Actions workflow runs unit tests and builds debug and unsigned release artifacts on pushes to main, feature/monthly-report or feature/life-manager and manual runs.
 A new runner can create a different debug signature. A debug build cannot replace the separately signed personal release. Do not uninstall a used copy without an exported backup.
 
 ## Project repair
