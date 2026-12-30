@@ -2,7 +2,7 @@ name: DayNote Daily - test and build APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/monthly-report]
+    branches: [main, feature/monthly-report, feature/life-manager]
 permissions:
   contents: read
 jobs:
@@ -22,13 +22,6 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
-      - name: Export public SDK signing utility for local signing
-        uses: actions/upload-artifact@v4
-        with:
-          name: Android-SDK-apksigner-35
-          path: ${{ env.ANDROID_HOME }}/build-tools/35.0.0/lib/apksigner.jar
-          if-no-files-found: error
-          retention-days: 1
       - name: Unit tests and APK builds
         run: bash ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
       - name: Verify preview signature
@@ -41,13 +34,13 @@ jobs:
           retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
-          name: DayNoteDaily-1.2.0-preview
+          name: DayNoteDaily-2.0.0-preview
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
-          name: DayNoteDaily-1.2.0-unsigned-release
+          name: DayNoteDaily-2.0.0-unsigned-release
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 7
